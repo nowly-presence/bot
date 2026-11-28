@@ -36,7 +36,7 @@ Read once at startup by `src/config/env.ts`. Anything marked required throws at 
 | `NOWLY_API_BASE_URL` | no | `https://api.nowly.me` | Nowly API base URL. `.env.example` points it at `http://localhost:3001` for local dev |
 | `NOWLY_APP_BASE_URL` | no | `https://nowly.me` | Nowly web base URL, used to build links in embeds. `.env.example` points it at `http://localhost:3000` for local dev |
 | `OPENAI_API_KEY` | no | none | OpenAI key for the "Fix with AI" ticket assistant. The feature degrades gracefully when unset |
-| `AZURE_TRANSLATOR_KEY` | no | none | Key of a Global Azure Translator resource. Non-English messages outside tickets, including edited ones, are replaced by an English copy posted through a webhook, and new forum posts are recreated in English. Needs Manage Webhooks, Manage Messages and Manage Threads. Disabled when unset |
+| `AZURE_TRANSLATOR_KEY` | no | none | Key of a Global Azure Translator resource. Non-English messages outside tickets, including edited ones, are replaced by an English copy posted through a webhook, and new forum posts are recreated in English. Also powers the `Translate` message menu, a private translation in 25 languages. Needs Manage Webhooks, Manage Messages and Manage Threads. Disabled when unset |
 
 The three role and channel IDs default to the production Nowly server's IDs, so they only need overriding when running against a separate dev server. Defaults are defined in `src/config/env.ts`, not in `.env.example`.
 

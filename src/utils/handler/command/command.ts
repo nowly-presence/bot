@@ -1,5 +1,6 @@
 import { env } from "@/config/env";
 import { suggestionTagsCommand } from "@/utils/suggestion-tags";
+import { translateCommand } from "@/utils/translate-command";
 import { Client, Collection, SlashCommandSubcommandBuilder, SlashCommandSubcommandGroupBuilder } from "discord.js";
 import { existsSync, readdirSync, statSync } from "fs";
 import { sep } from "path";
@@ -156,6 +157,7 @@ export const register = async (
   const allCommands = [
     ...commandsBuilders.map((command) => command.toJSON()),
     suggestionTagsCommand.toJSON(),
+    translateCommand.toJSON(),
   ];
 
   if (env.DISCORD_GUILD_ID) {

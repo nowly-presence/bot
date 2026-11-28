@@ -102,3 +102,29 @@ export const formatTranslation = (text: string, language: string, replyLine?: st
 
   return chunks;
 };
+
+// Azure language codes offered on demand. A Discord select menu holds 25 options at most.
+export const TRANSLATION_LANGUAGES: string[] = [
+  "en", "fr", "es", "de", "it", "pt", "nl", "pl", "ru", "uk", "ro", "cs", "sv",
+  "da", "nb", "tr", "ar", "hi", "id", "vi", "th", "ja", "ko", "zh-Hans", "zh-Hant",
+];
+
+/** The language name written in that language, e.g. "Français". */
+export const languageLabel = (code: string): string => {
+  const name = new Intl.DisplayNames([code], { type: "language" }).of(code) ?? code;
+
+  return name.charAt(0).toLocaleUpperCase(code) + name.slice(1);
+};
+
+// Discord locales whose Azure code is not simply their first part.
+const LOCALE_LANGUAGES: Record<string, string> = { "zh-CN": "zh-Hans", "zh-TW": "zh-Hant", no: "nb" };
+
+export const languageForLocale = (locale: string): string => {
+  const language = LOCALE_LANGUAGES[locale] ?? locale.split("-")[0];
+
+  return TRANSLATION_LANGUAGES.includes(language) ? language : "en";
+};
+
+/** Removes the notes added by formatTranslation, so a translated copy translates cleanly. */
+export const withoutTranslationNotes = (content: string): string =>
+  content.replace(/^-# (?:Translated from|↪ Replying to) .*$/gm, "").trim();

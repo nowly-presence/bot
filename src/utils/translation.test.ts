@@ -2,10 +2,14 @@ import {
   formatTranslation,
   fromTranslationHtml,
   isRealTranslation,
+  languageForLocale,
+  languageLabel,
   loadDetector,
   mayBeForeign,
+  TRANSLATION_LANGUAGES,
   toTranslationHtml,
   webhookUsername,
+  withoutTranslationNotes,
 } from "@/utils/translation";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -85,4 +89,35 @@ test("labels the translation and splits it under 2000 characters", () => {
   assert.ok(chunks.every((chunk) => chunk.length <= 2000));
   assert.ok(chunks[0].startsWith("-# Replying to someone\n"));
   assert.ok(chunks.at(-1)?.endsWith("-# Translated from Spanish"));
+});
+
+test("offers at most 25 languages, the limit of a Discord select menu", () => {
+  assert.ok(TRANSLATION_LANGUAGES.length <= 25);
+  assert.equal(new Set(TRANSLATION_LANGUAGES).size, TRANSLATION_LANGUAGES.length);
+  assert.equal(languageLabel("fr"), "Français");
+  assert.equal(languageLabel("es"), "Español");
+});
+
+test("picks the language matching the member's Discord locale, English otherwise", () => {
+  assert.equal(languageForLocale("fr"), "fr");
+  assert.equal(languageForLocale("es-ES"), "es");
+  assert.equal(languageForLocale("es-419"), "es");
+  assert.equal(languageForLocale("pt-BR"), "pt");
+  assert.equal(languageForLocale("zh-CN"), "zh-Hans");
+  assert.equal(languageForLocale("zh-TW"), "zh-Hant");
+  assert.equal(languageForLocale("no"), "nb");
+  assert.equal(languageForLocale("en-GB"), "en");
+  assert.equal(languageForLocale("lt"), "en");
+});
+
+test("drops the bot's own notes before translating a copy again", () => {
+  const copy = [
+    "-# ↪ Replying to <@1>: https://discord.com/channels/1/2/3",
+    "Hello Paris",
+    "-# Translated from French",
+  ];
+  const handWritten = ["-# a subtext written by someone", "Hello"].join("\n");
+
+  assert.equal(withoutTranslationNotes(copy.join("\n")), "Hello Paris");
+  assert.equal(withoutTranslationNotes(handWritten), handWritten);
 });
