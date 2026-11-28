@@ -21,6 +21,7 @@ type Env = {
   NOWLY_API_BASE_URL: string;
   NOWLY_APP_BASE_URL: string;
   OPENAI_API_KEY?: string;
+  AZURE_TRANSLATOR_KEY?: string;
 };
 
 const required = (key: string): string => {
@@ -63,4 +64,5 @@ export const env: Env = {
   NOWLY_API_BASE_URL: process.env.NOWLY_API_BASE_URL ?? "https://api.nowly.me",
   NOWLY_APP_BASE_URL: process.env.NOWLY_APP_BASE_URL ?? "https://nowly.me",
   OPENAI_API_KEY: process.env.OPENAI_API_KEY,
+  AZURE_TRANSLATOR_KEY: process.env.AZURE_TRANSLATOR_KEY,
 };
