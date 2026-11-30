@@ -317,6 +317,47 @@ class DatabaseServiceClass {
     `).run(social, scheduledTime, Date.now());
   };
 
+  getChannelLanguage = (channelId: string): string | undefined => {
+    const row = this.prepare("SELECT language FROM channel_languages WHERE channel_id = ?")
+      .get(channelId) as { language: string } | undefined;
+
+    return row?.language;
+  };
+
+  saveChannelLanguage = (channelId: string, language: string): void => {
+    this.prepare(`
+      INSERT INTO channel_languages (channel_id, language, updated_at)
+      VALUES (?, ?, ?)
+      ON CONFLICT (channel_id) DO UPDATE SET
+        language = excluded.language,
+        updated_at = excluded.updated_at
+    `).run(channelId, language, Date.now());
+  };
+
+  deleteChannelLanguage = (channelId: string): void => {
+    this.prepare("DELETE FROM channel_languages WHERE channel_id = ?").run(channelId);
+  };
+
+  /** True when any of the given channels or categories is excluded from automatic translation. */
+  isTranslationExcluded = (...channelIds: (string | null | undefined)[]): boolean =>
+    channelIds.some((channelId) =>
+      !!channelId
+      && this.prepare("SELECT 1 FROM translation_exclusions WHERE channel_id = ?").get(channelId) !== undefined);
+
+  /** Returns true when the channel or category ends up excluded. */
+  toggleTranslationExclusion = (channelId: string): boolean => {
+    const removed = this.prepare("DELETE FROM translation_exclusions WHERE channel_id = ?").run(channelId);
+
+    if (Number(removed.changes) > 0) {
+      return false;
+    }
+
+    this.prepare("INSERT INTO translation_exclusions (channel_id, excluded_at) VALUES (?, ?)")
+      .run(channelId, Date.now());
+
+    return true;
+  };
+
   private prepare = (sql: string): StatementSync => {
     if (!this.database) {
       throw new Error("Database is not connected");
@@ -474,6 +515,21 @@ class DatabaseServiceClass {
           opened_at INTEGER NOT NULL,
           closed_at INTEGER NOT NULL,
           duration_ms INTEGER NOT NULL CHECK (duration_ms >= 0)
+        ) STRICT
+      `);
+
+      database.exec(`
+        CREATE TABLE IF NOT EXISTS channel_languages (
+          channel_id TEXT NOT NULL PRIMARY KEY,
+          language TEXT NOT NULL,
+          updated_at INTEGER NOT NULL
+        ) STRICT
+      `);
+
+      database.exec(`
+        CREATE TABLE IF NOT EXISTS translation_exclusions (
+          channel_id TEXT NOT NULL PRIMARY KEY,
+          excluded_at INTEGER NOT NULL
         ) STRICT
       `);
 

@@ -37,8 +37,14 @@ const readableText = (text: string): string =>
     .replace(/\s+/g, " ")
     .trim();
 
-/** False only when nothing needs translating or the text is confidently English. */
-export const mayBeForeign = (languageDetector: Detector, text: string): boolean => {
+export const DEFAULT_LANGUAGE = "en";
+
+// The detector says "no" where Azure says "nb". It cannot tell the two Chinese scripts apart,
+// so Chinese targets are always left to the translator.
+const detectorCode = (language: string): string => language === "nb" ? "no" : language;
+
+/** False only when nothing needs translating or the text is confidently in the target language. */
+export const mayBeForeign = (languageDetector: Detector, text: string, target = DEFAULT_LANGUAGE): boolean => {
   const readable = readableText(text);
 
   if (!/\p{L}/u.test(readable)) {
@@ -47,13 +53,19 @@ export const mayBeForeign = (languageDetector: Detector, text: string): boolean 
 
   const result = languageDetector.detect(readable);
 
-  return !(result.language === "en" && result.isReliable());
+  return !(result.language === detectorCode(target) && result.isReliable());
 };
 
 const lettersOnly = (text: string): string => text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, "");
 
-export const isRealTranslation = (original: string, translated: string, language: string, score: number): boolean =>
-  language !== "en"
+export const isRealTranslation = (
+  original: string,
+  translated: string,
+  language: string,
+  score: number,
+  target = DEFAULT_LANGUAGE,
+): boolean =>
+  language !== target
   && lettersOnly(original) !== lettersOnly(translated)
   && (readableText(original).length >= SHORT_TEXT_LENGTH || score >= MIN_SHORT_TEXT_SCORE);
 

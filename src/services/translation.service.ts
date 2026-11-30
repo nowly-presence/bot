@@ -32,15 +32,15 @@ export const translate = async (text: string, to: string): Promise<Translation &
 };
 
 /**
- * Returns null when there is nothing to translate. A free local check skips confident English,
- * then Azure has the final word.
+ * Returns null when there is nothing to translate. A free local check skips text confidently in
+ * the target language, then Azure has the final word.
  */
-export const translateToEnglish = async (text: string): Promise<Translation | null> => {
-  if (!mayBeForeign(await loadDetector(), text)) {
+export const translateIfForeign = async (text: string, to: string): Promise<Translation | null> => {
+  if (!mayBeForeign(await loadDetector(), text, to)) {
     return null;
   }
 
-  const { text: translated, language, score } = await translate(text, "en");
+  const { text: translated, language, score } = await translate(text, to);
 
-  return isRealTranslation(text, translated, language, score) ? { text: translated, language } : null;
+  return isRealTranslation(text, translated, language, score, to) ? { text: translated, language } : null;
 };

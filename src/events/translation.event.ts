@@ -1,9 +1,10 @@
 import { env } from "@/config/env";
+import { DatabaseService } from "@/services/database.service";
 import { TICKET_CATEGORY_ID } from "@/services/ticket.service";
-import { Translation, translateToEnglish } from "@/services/translation.service";
+import { Translation, translateIfForeign } from "@/services/translation.service";
 import { truncate } from "@/utils/format";
 import { Event } from "@/utils/handler/event/event.type";
-import { formatTranslation, webhookUsername } from "@/utils/translation";
+import { DEFAULT_LANGUAGE, formatTranslation, webhookUsername } from "@/utils/translation";
 import {
   AnyThreadChannel,
   ChannelType,
@@ -91,7 +92,7 @@ const hasReplies = async (thread: AnyThreadChannel): Promise<boolean> =>
   (await thread.messages.fetch({ limit: 2, cache: false })).size > 1;
 
 /**
- * Recreates a brand new forum post in English. Returns false, leaving the post untouched,
+ * Recreates a brand new forum post, translated. Returns false, leaving the post untouched,
  * as soon as someone has replied: deleting it would erase the conversation.
  */
 const recreatePost = async (
@@ -131,7 +132,7 @@ const recreatePost = async (
       return false;
     }
 
-    await thread.delete("Recreated in English");
+    await thread.delete("Recreated as a translation");
   } catch (error) {
     await message.client.rest.delete(`/channels/${post.channelId}`).catch(() => {});
     throw error;
@@ -155,9 +156,10 @@ const translateForumPost = async (
   message: Message<true>,
   thread: AnyThreadChannel,
   forum: ForumChannel | MediaChannel,
+  target: string,
 ): Promise<void> => {
-  const translation = await translateToEnglish(message.content);
-  const translatedTitle = await translateToEnglish(thread.name);
+  const translation = await translateIfForeign(message.content, target);
+  const translatedTitle = await translateIfForeign(thread.name, target);
   const title = truncate(translatedTitle?.text ?? thread.name, 100);
 
   if (translation) {
@@ -171,14 +173,14 @@ const translateForumPost = async (
     }
 
     if (title !== thread.name) {
-      await thread.setName(title, "Translated to English");
+      await thread.setName(title, "Translated");
     }
 
     for (const content of formatTranslation(translation.text, translation.language)) {
       await message.reply({ content, allowedMentions: { parse: [], repliedUser: false } });
     }
   } else if (translatedTitle) {
-    await thread.setName(title, "Translated to English");
+    await thread.setName(title, "Translated");
   }
 };
 
@@ -214,6 +216,15 @@ export const translateMessage = async (message: OmitPartialGroupDMChannel<Messag
   try {
     const parent = channel.isThread() ? channel.parent : null;
     const isStarter = message.id === message.channelId;
+    // Threads and forum posts follow their parent channel. If the settings cannot be read, this
+    // throws and the original stays: better than replacing it against them.
+    const channelId = (channel.isThread() && channel.parentId) || channel.id;
+
+    if (DatabaseService.isTranslationExcluded(channelId, categoryId)) {
+      return;
+    }
+
+    const target = DatabaseService.getChannelLanguage(channelId) ?? DEFAULT_LANGUAGE;
 
     if (
       isStarter
@@ -221,12 +232,12 @@ export const translateMessage = async (message: OmitPartialGroupDMChannel<Messag
       && (parent?.type === ChannelType.GuildForum || parent?.type === ChannelType.GuildMedia)
     ) {
       if (permissions.has(PermissionFlagsBits.ManageThreads)) {
-        await translateForumPost(message, channel, parent);
+        await translateForumPost(message, channel, parent, target);
       }
       return;
     }
 
-    const translation = await translateToEnglish(message.content);
+    const translation = await translateIfForeign(message.content, target);
 
     if (translation) {
       await replaceMessage(message, translation);

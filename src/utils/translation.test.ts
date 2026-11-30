@@ -39,6 +39,19 @@ test("keeps confident English local", async () => {
   }
 });
 
+test("follows the channel's target language", async () => {
+  const detector = await loadDetector();
+  const french = "Salut tout le monde, comment allez-vous aujourd'hui ?";
+  const english = "Hi, the YouTube presence hasn't been showing since yesterday";
+  const norwegian = "Jeg kan ikke installere programmet på datamaskinen min i dag";
+
+  assert.equal(mayBeForeign(detector, french, "fr"), false);
+  assert.equal(mayBeForeign(detector, english, "fr"), true);
+  assert.equal(mayBeForeign(detector, norwegian, "nb"), false);
+  assert.equal(isRealTranslation("thank you very much", "merci beaucoup", "en", 1, "fr"), true);
+  assert.equal(isRealTranslation("merci", "merci !", "fr", 1, "fr"), false);
+});
+
 test("ignores text with nothing to translate: links, code, mentions, emojis, laughter", async () => {
   const detector = await loadDetector();
 
