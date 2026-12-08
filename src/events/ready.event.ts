@@ -46,6 +46,7 @@ const event: Event<Events.ClientReady> = {
     }
 
     await VerifyService.getConfiguredMessage(client);
+    VerifyService.start(client);
 
     client.user.setActivity("Nowly presences", {
       type: ActivityType.Watching,

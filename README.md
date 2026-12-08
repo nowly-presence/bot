@@ -20,6 +20,8 @@ Read once at startup by `src/config/env.ts`. Anything marked required throws at 
 | `DISCORD_GUILD_ID` | yes | - | The only server the bot is allowed to stay in. `GuildGuardService` leaves every other guild, and the bot throws on startup if unset. Also scopes slash command registration to that guild instead of global |
 | `DISCORD_DONATOR_ROLE_ID` | no | `1517677191234715829` | Role claimed with a supporter key via `/donator` |
 | `DISCORD_MEMBER_ROLE_ID` | no | `1516939000605315212` | Role granted while a member has the verification reaction |
+| `DISCORD_UNVERIFIED_ROLE_ID` | no | unset | Role given to members still unverified after the delay; removed once they verify. Disabled when unset |
+| `DISCORD_UNVERIFIED_AFTER_HOURS` | no | `24` | Hours after joining before the unverified role is given |
 | `DISCORD_VERIFY_MESSAGE_ID` | no | none | ID du message de vérification dans le salon `1555552153542725742`; la réaction ✅ attribue ou retire le rôle membre |
 | `DISCORD_TICKET_CATEGORY_ID` | no | `1516932920361750781` | Category new ticket channels are created under |
 | `DISCORD_TICKET_API_KEY` | no | none | Enables the authenticated open-ticket transcript API. Use a long random secret; the API stays disabled when unset |
