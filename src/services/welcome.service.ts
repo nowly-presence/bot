@@ -1,5 +1,5 @@
 import { env } from "@/config/env";
-import { getWelcomeCard, WelcomeCard, WelcomeRarity, welcomePackNames } from "@/data/welcome-cards";
+import { getWelcomeCard, WelcomeCard, WelcomeRarity, welcomePackNames, welcomePacks } from "@/data/welcome-cards";
 import { DatabaseService, WelcomePull, WelcomeSource } from "@/services/database.service";
 import {
   claimCardFromPack,
@@ -7,6 +7,7 @@ import {
   getCurrentPack,
   getWelcomePacketState,
   renderWelcomeCard,
+  renderWelcomeMessage,
   restoreWelcomePackets,
   returnCardToPack,
 } from "@/utils/welcome";
@@ -79,6 +80,25 @@ class WelcomeServiceClass {
     console.log(
       `${member.user.tag} left, card #${pull.cardId} (${pull.rarity}) is back in the ${pull.pack} pack`,
     );
+  };
+
+  announceJoin = async (member: GuildMember): Promise<void> => {
+    try {
+      if (!env.DISCORD_WELCOME_CHANNEL_ID) {
+        throw new Error("DISCORD_WELCOME_CHANNEL_ID is missing");
+      }
+
+      const channel = await member.guild.channels.fetch(env.DISCORD_WELCOME_CHANNEL_ID);
+      if (!channel?.isSendable()) {
+        throw new Error(`Welcome channel ${env.DISCORD_WELCOME_CHANNEL_ID} is not sendable`);
+      }
+
+      const messages = welcomePacks[0].cards;
+      const card = messages[Math.floor(Math.random() * messages.length)];
+      await channel.send(renderWelcomeMessage(card.message, member.id));
+    } catch (error) {
+      console.error(`Failed to send welcome message to ${member.user.tag}:`, error);
+    }
   };
 
   grantWelcomeCard = async (

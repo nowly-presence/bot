@@ -1,4 +1,6 @@
 import { env } from "@/config/env";
+import { DatabaseService } from "@/services/database.service";
+import { WelcomeService } from "@/services/welcome.service";
 import { Client, Message, TextChannel } from "discord.js";
 
 const VERIFY_CHANNEL_ID = "1555552153542725742";
@@ -29,8 +31,10 @@ export class VerifyServiceClass {
     try {
       const guild = message.guild ?? (await message.client.guilds.fetch(env.DISCORD_GUILD_ID ?? ""));
       const member = await guild.members.fetch(userId);
-      if (verified) await member.roles.add(env.DISCORD_MEMBER_ROLE_ID, "Verification reaction added");
-      else await member.roles.remove(env.DISCORD_MEMBER_ROLE_ID, "Verification reaction removed");
+      if (verified) {
+        await member.roles.add(env.DISCORD_MEMBER_ROLE_ID, "Verification reaction added");
+        if (DatabaseService.isConnected() && DatabaseService.markWelcomeAnnounced(userId)) await WelcomeService.announceJoin(member);
+      } else await member.roles.remove(env.DISCORD_MEMBER_ROLE_ID, "Verification reaction removed");
     } catch (error) {
       console.error(`Failed to sync verification role for ${userId}:`, error);
     }

@@ -358,6 +358,14 @@ class DatabaseServiceClass {
     return true;
   };
 
+  /** Returns true the first time a member is marked, false when they were already announced. */
+  markWelcomeAnnounced = (userId: string): boolean => {
+    const result = this.prepare("INSERT INTO welcome_announced (user_id, announced_at) VALUES (?, ?) ON CONFLICT DO NOTHING")
+      .run(userId, Date.now());
+
+    return Number(result.changes) > 0;
+  };
+
   private prepare = (sql: string): StatementSync => {
     if (!this.database) {
       throw new Error("Database is not connected");
@@ -530,6 +538,13 @@ class DatabaseServiceClass {
         CREATE TABLE IF NOT EXISTS translation_exclusions (
           channel_id TEXT NOT NULL PRIMARY KEY,
           excluded_at INTEGER NOT NULL
+        ) STRICT
+      `);
+
+      database.exec(`
+        CREATE TABLE IF NOT EXISTS welcome_announced (
+          user_id TEXT NOT NULL PRIMARY KEY,
+          announced_at INTEGER NOT NULL
         ) STRICT
       `);
 
