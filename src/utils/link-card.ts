@@ -36,5 +36,22 @@ export const sendLinkCard = (card: LinkCard) => async (command: ChatInputCommand
     ),
   );
 
-  await command.reply({ components: [container], flags: MessageFlags.IsComponentsV2 });
+  const target = command.options.getChannel("channel");
+  if (!target) {
+    await command.reply({ components: [container], flags: MessageFlags.IsComponentsV2 });
+    return;
+  }
+
+  const channel = await command.client.channels.fetch(target.id);
+  if (!channel?.isSendable()) {
+    await command.reply({ content: "I can't send messages in that channel.", flags: MessageFlags.Ephemeral });
+    return;
+  }
+
+  try {
+    await channel.send({ components: [container], flags: MessageFlags.IsComponentsV2 });
+    await command.reply({ content: `Posted in <#${target.id}>.`, flags: MessageFlags.Ephemeral });
+  } catch {
+    await command.reply({ content: `I can't post in <#${target.id}> (missing permissions?).`, flags: MessageFlags.Ephemeral });
+  }
 };

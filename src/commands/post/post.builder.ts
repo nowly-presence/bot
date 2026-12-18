@@ -1,12 +1,19 @@
-import { PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
+import { ChannelType, PermissionFlagsBits, SlashCommandBuilder, SlashCommandSubcommandBuilder } from "discord.js";
+
+const sub = (name: string, description: string) => (s: SlashCommandSubcommandBuilder) =>
+  s.setName(name).setDescription(description).addChannelOption((o) =>
+    o.setName("channel")
+      .setDescription("Channel to post in (default: this channel)")
+      .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement),
+  );
 
 export const slashCommand = new SlashCommandBuilder()
   .setName("post")
   .setDescription("Post an info card in this channel")
   .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
-  .addSubcommand((s) => s.setName("firefox").setDescription("Firefox Add-ons store card"))
-  .addSubcommand((s) => s.setName("chrome").setDescription("Chrome Web Store card"))
-  .addSubcommand((s) => s.setName("donation").setDescription("Ko-fi and GitHub Sponsors card"))
-  .addSubcommand((s) => s.setName("website").setDescription("Website and library card"))
-  .addSubcommand((s) => s.setName("github").setDescription("GitHub repositories card"))
-  .addSubcommand((s) => s.setName("developers").setDescription("CLI and SDK card"));
+  .addSubcommand(sub("firefox", "Firefox Add-ons store card"))
+  .addSubcommand(sub("chrome", "Chrome Web Store card (Chromium browsers)"))
+  .addSubcommand(sub("donation", "Ko-fi and GitHub Sponsors card"))
+  .addSubcommand(sub("website", "Website and library card"))
+  .addSubcommand(sub("github", "GitHub repositories card"))
+  .addSubcommand(sub("developers", "CLI and SDK card"));
