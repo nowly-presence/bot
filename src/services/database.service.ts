@@ -44,13 +44,6 @@ export type UserActivity = {
   messageCount: number;
 };
 
-export type GuildActivityStats = {
-  trackedUsers: number;
-  trackedMessages: number;
-  trackedJoins: number;
-  trackedLeaves: number;
-};
-
 export type DeletedTicketData = {
   ratings: number;
   closures: number;
@@ -435,30 +428,6 @@ class DatabaseServiceClass {
     `).get(guildId, userId) as UserActivity | undefined;
 
     return row;
-  };
-
-  getGuildActivityStats = (guildId: string): GuildActivityStats => {
-    const row = this.prepare(`
-      SELECT
-        COUNT(*) AS tracked_users,
-        COALESCE(SUM(message_count), 0) AS tracked_messages,
-        COALESCE(SUM(join_count), 0) AS tracked_joins,
-        COUNT(left_at) AS tracked_leaves
-      FROM user_activity
-      WHERE guild_id = ?
-    `).get(guildId) as {
-      tracked_users: number;
-      tracked_messages: number;
-      tracked_joins: number;
-      tracked_leaves: number;
-    };
-
-    return {
-      trackedUsers: row.tracked_users,
-      trackedMessages: row.tracked_messages,
-      trackedJoins: row.tracked_joins,
-      trackedLeaves: row.tracked_leaves,
-    };
   };
 
   private prepare = (sql: string): StatementSync => {
