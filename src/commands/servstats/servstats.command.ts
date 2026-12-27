@@ -1,11 +1,20 @@
 import { DatabaseService } from "@/services/database.service";
 import { CommandExecute } from "@/utils/handler/command";
-import { ChannelType, EmbedBuilder } from "discord.js";
+import {
+  ChannelType,
+  ContainerBuilder,
+  MessageFlags,
+  SeparatorBuilder,
+  TextDisplayBuilder,
+} from "discord.js";
 
-const formatDate = (timestamp: number): string =>
-  `<t:${Math.floor(timestamp / 1000)}:D> (<t:${Math.floor(timestamp / 1000)}:R>)`;
+const formatDate = (timestamp: number): string => {
+  const seconds = Math.floor(timestamp / 1000);
 
-const number = (value: number): string => value.toLocaleString("fr-FR");
+  return `<t:${seconds}:F> · <t:${seconds}:R>`;
+};
+
+const number = (value: number): string => value.toLocaleString("en-US");
 
 const verificationLabels = ["None", "Low", "Medium", "High", "Very high"];
 
@@ -43,32 +52,26 @@ export const execute: CommandExecute = async (command) => {
   const botMembersInCache = guild.members.cache.filter((member) => member.user.bot).size;
   const humanMembersInCache = guild.members.cache.filter((member) => !member.user.bot).size;
 
-  const overview = new EmbedBuilder()
-    .setColor(0x62d0ff)
-    .setTitle(`Statistics for ${guild.name}`)
-    .setDescription([
-      guild.description ?? "No description set for this server.",
-      "",
-      statBlock([
-        ["Members", number(guild.memberCount)],
-        ["Humans in cache", number(humanMembersInCache)],
-        ["Known bots in cache", number(botMembersInCache)],
-        ["Boosts", `${number(guild.premiumSubscriptionCount ?? 0)} (level ${guild.premiumTier})`],
-        ["Owner", owner?.user.tag ?? "Unavailable"],
-        ["Verification level", verificationLabels[guild.verificationLevel] ?? "Unknown"],
-        ["Server created", formatDate(guild.createdTimestamp)],
-      ]),
-    ].join("\n"));
+  const overview = [
+    `# Server Statistics`,
+    `## ${guild.name}`,
+    guild.description ?? "No description set for this server.",
+    "",
+    "### Overview",
+    statBlock([
+      ["Members", number(guild.memberCount)],
+      ["Humans in cache", number(humanMembersInCache)],
+      ["Known bots in cache", number(botMembersInCache)],
+      ["Boosts", `${number(guild.premiumSubscriptionCount ?? 0)} (level ${guild.premiumTier})`],
+      ["Verification level", verificationLabels[guild.verificationLevel] ?? "Unknown"],
+    ]),
+    `**Owner:** ${owner?.user.tag ?? "Unavailable"}`,
+    `**Server created:** ${formatDate(guild.createdTimestamp)}`,
+  ].join("\n");
 
-  const iconUrl = guild.iconURL({ size: 256 });
-  if (iconUrl) {
-    overview.setThumbnail(iconUrl);
-  }
-
-  const structure = new EmbedBuilder()
-    .setColor(0x62d0ff)
-    .setTitle("Server structure")
-    .setDescription(statBlock([
+  const structure = [
+    "### Server structure",
+    statBlock([
       ["All channels", number(channels.size)],
       ["Text channels", number(textChannels)],
       ["Voice channels", number(voiceChannels)],
@@ -77,27 +80,35 @@ export const execute: CommandExecute = async (command) => {
       ["Roles", number(Math.max(0, guild.roles.cache.size - 1))],
       ["Emojis", number(guild.emojis.cache.size)],
       ["Stickers", number(guild.stickers.cache.size)],
-    ]));
+    ]),
+  ].join("\n");
 
-  const embeds = [overview, structure];
+  const container = new ContainerBuilder()
+    .setAccentColor(0x62d0ff)
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(overview))
+    .addSeparatorComponents(new SeparatorBuilder())
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(structure));
+
   if (activity) {
-    embeds.push(new EmbedBuilder()
-      .setColor(0x62d0ff)
-      .setTitle("Activity tracked by the bot")
-      .setDescription([
-        "These values are counted since tracking was enabled and may be lower than the server's actual history.",
-        "",
-        statBlock([
-          ["Tracked users", number(activity.trackedUsers)],
-          ["Tracked messages", number(activity.trackedMessages)],
-          ["Tracked joins", number(activity.trackedJoins)],
-          ["Currently absent members", number(activity.trackedLeaves)],
-        ]),
-        "",
-        "Online member count is not displayed because the bot does not collect presence data.",
-      ].join("\n")),
-    );
+    const activityText = [
+      "### Activity tracked by the bot",
+      "These values are counted since tracking was enabled and may be lower than the server's actual history.",
+      statBlock([
+        ["Tracked users", number(activity.trackedUsers)],
+        ["Tracked messages", number(activity.trackedMessages)],
+        ["Tracked joins", number(activity.trackedJoins)],
+        ["Currently absent members", number(activity.trackedLeaves)],
+      ]),
+      "Online member count is not displayed because the bot does not collect presence data.",
+    ].join("\n");
+
+    container
+      .addSeparatorComponents(new SeparatorBuilder())
+      .addTextDisplayComponents(new TextDisplayBuilder().setContent(activityText));
   }
 
-  await command.reply({ embeds });
+  await command.reply({
+    components: [container],
+    flags: MessageFlags.IsComponentsV2,
+  });
 };
