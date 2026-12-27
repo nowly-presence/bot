@@ -34,6 +34,23 @@ export type TicketClosureStats = {
   averageDurationMs: number | null;
 };
 
+export type UserActivity = {
+  guildId: string;
+  userId: string;
+  firstJoinedAt: number | null;
+  lastJoinedAt: number | null;
+  leftAt: number | null;
+  joinCount: number;
+  messageCount: number;
+};
+
+export type GuildActivityStats = {
+  trackedUsers: number;
+  trackedMessages: number;
+  trackedJoins: number;
+  trackedLeaves: number;
+};
+
 export type DeletedTicketData = {
   ratings: number;
   closures: number;
@@ -366,6 +383,84 @@ class DatabaseServiceClass {
     return Number(result.changes) > 0;
   };
 
+  recordMemberJoin = (guildId: string, userId: string, joinedAt: number): void => {
+    this.prepare(`
+      INSERT INTO user_activity (
+        guild_id, user_id, first_joined_at, last_joined_at, left_at, join_count, message_count
+      )
+      VALUES (?, ?, ?, ?, NULL, 1, 0)
+      ON CONFLICT (guild_id, user_id) DO UPDATE SET
+        first_joined_at = COALESCE(MIN(user_activity.first_joined_at, excluded.first_joined_at), excluded.first_joined_at),
+        last_joined_at = excluded.last_joined_at,
+        left_at = NULL,
+        join_count = user_activity.join_count + 1
+    `).run(guildId, userId, joinedAt, joinedAt);
+  };
+
+  ensureMemberActivity = (guildId: string, userId: string, joinedAt: number): void => {
+    this.prepare(`
+      INSERT INTO user_activity (
+        guild_id, user_id, first_joined_at, last_joined_at, left_at, join_count, message_count
+      )
+      VALUES (?, ?, ?, ?, NULL, 1, 0)
+      ON CONFLICT (guild_id, user_id) DO NOTHING
+    `).run(guildId, userId, joinedAt, joinedAt);
+  };
+
+  recordMemberLeave = (guildId: string, userId: string, leftAt: number): void => {
+    this.prepare(`
+      INSERT INTO user_activity (
+        guild_id, user_id, first_joined_at, last_joined_at, left_at, join_count, message_count
+      )
+      VALUES (?, ?, NULL, NULL, ?, 0, 0)
+      ON CONFLICT (guild_id, user_id) DO UPDATE SET left_at = excluded.left_at
+    `).run(guildId, userId, leftAt);
+  };
+
+  recordMessage = (guildId: string, userId: string): void => {
+    this.prepare(`
+      INSERT INTO user_activity (
+        guild_id, user_id, first_joined_at, last_joined_at, left_at, join_count, message_count
+      )
+      VALUES (?, ?, NULL, NULL, NULL, 0, 1)
+      ON CONFLICT (guild_id, user_id) DO UPDATE SET message_count = user_activity.message_count + 1
+    `).run(guildId, userId);
+  };
+
+  getUserActivity = (guildId: string, userId: string): UserActivity | undefined => {
+    const row = this.prepare(`
+      SELECT guild_id, user_id, first_joined_at, last_joined_at, left_at, join_count, message_count
+      FROM user_activity
+      WHERE guild_id = ? AND user_id = ?
+    `).get(guildId, userId) as UserActivity | undefined;
+
+    return row;
+  };
+
+  getGuildActivityStats = (guildId: string): GuildActivityStats => {
+    const row = this.prepare(`
+      SELECT
+        COUNT(*) AS tracked_users,
+        COALESCE(SUM(message_count), 0) AS tracked_messages,
+        COALESCE(SUM(join_count), 0) AS tracked_joins,
+        COUNT(left_at) AS tracked_leaves
+      FROM user_activity
+      WHERE guild_id = ?
+    `).get(guildId) as {
+      tracked_users: number;
+      tracked_messages: number;
+      tracked_joins: number;
+      tracked_leaves: number;
+    };
+
+    return {
+      trackedUsers: row.tracked_users,
+      trackedMessages: row.tracked_messages,
+      trackedJoins: row.tracked_joins,
+      trackedLeaves: row.tracked_leaves,
+    };
+  };
+
   private prepare = (sql: string): StatementSync => {
     if (!this.database) {
       throw new Error("Database is not connected");
@@ -545,6 +640,18 @@ class DatabaseServiceClass {
         CREATE TABLE IF NOT EXISTS welcome_announced (
           user_id TEXT NOT NULL PRIMARY KEY,
           announced_at INTEGER NOT NULL
+        ) STRICT
+      `);
+      database.exec(`
+        CREATE TABLE IF NOT EXISTS user_activity (
+          guild_id TEXT NOT NULL,
+          user_id TEXT NOT NULL,
+          first_joined_at INTEGER,
+          last_joined_at INTEGER,
+          left_at INTEGER,
+          join_count INTEGER NOT NULL DEFAULT 0,
+          message_count INTEGER NOT NULL DEFAULT 0,
+          PRIMARY KEY (guild_id, user_id)
         ) STRICT
       `);
 
